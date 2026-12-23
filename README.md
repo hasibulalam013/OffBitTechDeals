@@ -1,92 +1,75 @@
 # OffBitTechDeals
 
-A tech price comparison and deal aggregator built for Bangladesh. **OffBitTechDeals** tracks and compares prices across major Bangladeshi retailers—starting with **Star Tech**, **TechLand BD**, and **Ryans Computers** (with built-in support for future sponsored stores)—so buyers can quickly spot the lowest price, track price drops, and avoid overpaying.
+### Bangladesh Tech Prices, Compared in One Place
 
----
+OffBitTechDeals is a tech price comparison and deal aggregator built for buyers in Bangladesh. Instead of opening five tabs to check if a GPU, monitor, or SSD is actually a good deal, it pulls pricing, stock status, and daily history from major local retailers—including **Star Tech**, **TechLand BD**, and **Ryans Computers**—onto one page.
 
-## Key Features
+## Features
 
-- **Side-by-Side Store Comparison:** Compare live prices, stock status (`In Stock`, `Out of Stock`, `Pre-Order`, `Upcoming`), and direct official product links across multiple retailers on one page.
-- **Automated Daily Price Sync:** Scheduled **GitHub Actions** workflow runs every night at **12:00 AM BST** to fetch updated prices, flag unusual changes for review, and record history automatically.
-- **30-Day Price History:** Daily snapshots stored in PostgreSQL power price trend tracking so shoppers can tell whether a deal is genuinely discounted.
-- **Structured Categories & Specs:** Supports parent/subcategories (e.g., Monitors under PC Components) and JSON-based product specs for dynamic filtering.
-- **Dynamic Homepage Announcement Cover:** Easily toggle and edit the homepage banner straight from the database (`site_settings`).
-- **Sponsor-Ready Architecture:** Stores include `is_active` and `is_sponsored` flags so partner retailers can be added or highlighted without schema changes.
-- **Security by Default:** Public visitors have read-only access via Supabase Row Level Security (RLS); all writes run strictly server-side using a private Service Role Key.
+**For shoppers**
 
----
+- Side-by-side price comparison across major Bangladeshi tech retailers with direct links to each official product page
+- Clear stock status for every listing (`In Stock`, `Out of Stock`, `Pre-Order`, `Upcoming`)
+- 30-day price history charts to tell real discounts from markups
+- Category and spec-based filtering across components, monitors, laptops, and accessories
+- Dynamic homepage announcement banner for featured drops and notices
 
-## Tech Stack
+**For admins**
 
-- **Frontend & Server:** [Next.js](https://nextjs.org/) (App Router, TypeScript) & [Tailwind CSS](https://tailwindcss.com/)
-- **Database & API:** [Supabase](https://supabase.com/) (PostgreSQL + Row Level Security)
-- **Automation:** GitHub Actions (nightly 12:00 AM BST sync job)
-- **Hosting:** [Vercel](https://vercel.com/)
+- Protected `/admin` panel for managing products, categories, store listings, and the homepage announcement cover
+- Support for adding new or sponsored partner stores via `is_active` and `is_sponsored` flags without changing the database schema
+- Review queue (`needs_review`) that flags unusual price changes caught by the nightly sync
 
----
+## What is in this repository
 
-## Database Schema
-
-Defined in [`supabase/schema.sql`](supabase/schema.sql):
-
-| Table | Purpose |
+| Folder / File | Contents |
 | :--- | :--- |
-| `categories` | Hierarchical product categories and sort order |
-| `stores` | Retailer metadata, active/sponsored flags, and scraper selectors |
-| `products` | Master product records with `jsonb` specs for category filters |
-| `store_listings` | Maps each product to a store URL, current price, stock status, and review flag |
-| `price_history` | Daily price logs per product and store for historical charts |
-| `site_settings` | Key-value config (including the homepage announcement cover) |
+| `src/app/` | Next.js App Router pages, storefront UI, and protected `/admin` routes |
+| `src/lib/supabase/` | Supabase helpers: `client.ts` (browser), `server.ts` (SSR), and `admin.ts` (server-only writes) |
+| `supabase/schema.sql` | PostgreSQL database schema, constraints, RLS policies, and seed data |
+| `.github/workflows/` | Automated nightly GitHub Actions workflow for price syncing |
+| `.env.local` | Local secret keys (ignored by Git, never uploaded) |
+| `package.json` | Project dependencies and scripts |
 
----
+## Backend and database
 
-## Local Setup
+- **Database:** Supabase hosts the PostgreSQL database in the Singapore (`ap-southeast-1`) region for low latency in Bangladesh.
+- **Security:** Row-level security (RLS) is enabled on all tables. Public visitors have read-only (`SELECT`) access, while all writes require the server-side `SUPABASE_SERVICE_ROLE_KEY`.
+- **Flexible schema:** Product specifications are stored as `jsonb` so each category can define its own filterable attributes. Stores keep CSS selector fields (`price_selector`, `stock_selector`) for automated scraping.
 
-### 1. Clone the repository
-```bash
-git clone [https://github.com/hasibulalam013/OffBitTechDeals.git](https://github.com/hasibulalam013/OffBitTechDeals.git)
-cd OffBitTechDeals
-```
+Run [`supabase/schema.sql`](supabase/schema.sql) in your Supabase project's **SQL Editor** to create all tables, policies, and initial seed data.
 
-### 2. Switch to the development branch & install dependencies
-```bash
-git checkout dev
-npm install
-```
+## Automated price sync
 
-### 3. Configure environment variables
-Create a `.env.local` file in the project root (never commit this file):
+A scheduled GitHub Actions workflow runs daily at **12:00 AM BST** to check product URLs on Star Tech, TechLand BD, and Ryans Computers, update current prices and stock status, append a daily snapshot to `price_history`, and flag abnormal price jumps (`needs_review`) for manual review.
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
-SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
-ADMIN_SECRET=YOUR_STRONG_ADMIN_PASSWORD
-```
+**Limits:** retailer page layouts can change without notice, so CSS selectors may occasionally need updates.
 
-### 4. Set up the database
-Run `supabase/schema.sql` in your Supabase project's **SQL Editor** to create all tables, RLS policies, initial stores, and the default announcement cover.
+## Run it locally
 
-### 5. Start the development server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/hasibulalam013/OffBitTechDeals.git](https://github.com/hasibulalam013/OffBitTechDeals.git)
+   cd OffBitTechDeals
+   ```
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Create a `.env.local` file in the project root with your Supabase keys and an admin password:
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
+   SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
+   ADMIN_SECRET=YOUR_STRONG_ADMIN_PASSWORD
+   ```
+4. Initialize the database by running `supabase/schema.sql` in the Supabase SQL Editor.
+5. Start the development server:
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000) in your browser.
 
----
+## Outside services
 
-## Branching Workflow
-
-- **`dev`** — Active development and testing branch.
-- **`main`** — Production branch connected to the live Vercel deployment.
-
----
-
-## Project Status
-
-- [x] **Phase 1:** Project initialization, folder structure & GitHub branching setup
-- [x] **Phase 2:** Supabase schema, RLS policies & Next.js client/server/admin helpers
-- [ ] **Phase 3:** Storefront UI (Homepage, category filters & product comparison page)
-- [ ] **Phase 4:** Admin panel & store/product management
-- [ ] **Phase 5:** Automated 12:00 AM BST price sync via GitHub Actions
-- [ ] **Phase 6:** Production deployment on Vercel
+- **Supabase:** PostgreSQL database, Data API, and row-level security
