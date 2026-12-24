@@ -1,3 +1,5 @@
+export const instant = false;
+
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
