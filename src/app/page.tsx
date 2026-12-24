@@ -3,6 +3,7 @@ import { ArrowRight, ExternalLink, Search } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { createClient } from '@/lib/supabase/server';
 import { AnnouncementCover, Category, Product, formatBDT } from '@/lib/types';
+export const instant = false;
 
 
 export default async function HomePage({
