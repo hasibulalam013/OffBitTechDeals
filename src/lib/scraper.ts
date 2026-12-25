@@ -261,7 +261,7 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
     slug: toSlug(finalName),
     brand: brand.trim(),
     description: cleanDescription(description),
-    image_url: "",
+    image_url,
     specs,
     current_price,
     stock_status,
