@@ -65,10 +65,11 @@ function detectStoreSlug(url: string): string | null {
 
 function parsePrice(raw: string | number | null | undefined): number | null {
   if (raw == null) return null;
-  const cleaned = String(raw).replace(/[^0-9.]/g, '');
-  if (!cleaned) return null;
-  const num = Math.round(Number(cleaned));
-  return Number.isFinite(num) && num > 0 ? num : null;
+  const text = String(raw).replace(/\s+/g, " ").trim();
+  const match = text.match(/\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d{3,7}(?:\.\d+)?/);
+  if (!match) return null;
+  const num = Math.round(Number(match[0].replace(/,/g, "")));
+  return Number.isFinite(num) && num >= 50 && num < 10_000_000 ? num : null;
 }
 
 function normalizeStock(raw: string): ScrapedProduct['stock_status'] {
@@ -185,6 +186,30 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
         .attr('src') ||
       '';
     image_url = toAbsoluteUrl(fallbackImg, parsed);
+  }
+
+  // Star Tech specific: grab the Cash Discount Price and ignore crossed-out old prices / EMI
+  if (current_price == null && parsed.hostname.includes("startech.com.bd")) {
+    const candidates = [
+      ".p-wrap .price",
+      "td.product-price",
+      ".product-info-data.product-price",
+      ".product-price-options .p-opt.active .price",
+      ".product-price-options .p-opt:first-child .price",
+      "label.p-wrap",
+    ];
+    for (const sel of candidates) {
+      const el = $(sel).first().clone();
+      if (!el.length) continue;
+      el.find("del, s, .price-old, .old-price").remove();
+      const text = el.find("ins").first().text().trim() || el.text().trim();
+      if (/month|emi/i.test(text)) continue;
+      const parsedVal = parsePrice(text);
+      if (parsedVal != null) {
+        current_price = parsedVal;
+        break;
+      }
+    }
   }
 
   if (current_price == null) {
