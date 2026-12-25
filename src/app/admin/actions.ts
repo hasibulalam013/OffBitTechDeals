@@ -115,6 +115,7 @@ export async function addProduct(formData: FormData) {
   const brand = String(formData.get('brand') ?? '').trim();
   const categoryId = String(formData.get('category_id') ?? '').trim() || null;
   const description = String(formData.get('description') ?? '').trim() || null;
+  const imageUrl = String(formData.get('image_url') ?? '').trim() || null;
   const rawSpecs = String(formData.get('specs') ?? '{}').trim();
 
   if (!name || !slug || !brand) {
@@ -134,6 +135,7 @@ export async function addProduct(formData: FormData) {
     brand,
     category_id: categoryId,
     description,
+    image_url: imageUrl,
     specs,
   });
 
@@ -234,6 +236,7 @@ export async function updateProduct(formData: FormData) {
   const brand = String(formData.get('brand') ?? '').trim();
   const categoryId = String(formData.get('category_id') ?? '').trim() || null;
   const description = String(formData.get('description') ?? '').trim() || null;
+  const imageUrl = String(formData.get('image_url') ?? '').trim() || null;
   const rawSpecs = String(formData.get('specs') ?? '{}').trim();
 
   if (!id || !name || !slug || !brand) {
@@ -255,6 +258,7 @@ export async function updateProduct(formData: FormData) {
       brand,
       category_id: categoryId,
       description,
+      image_url: imageUrl,
       specs,
       updated_at: new Date().toISOString(),
     })

@@ -273,6 +273,13 @@ export function AdminDashboard({
             placeholder="Brand (e.g. MSI)"
             className={inputCls}
           />
+          <input
+            name="image_url"
+            type="url"
+            defaultValue={imported?.image_url ?? ''}
+            placeholder="Product image URL (auto-filled on import)"
+            className={`${inputCls} sm:col-span-2`}
+          />
           <select name="category_id" className={inputCls}>
             <option value="">No category</option>
             {categories.map((c) => (
@@ -291,7 +298,7 @@ export function AdminDashboard({
           <textarea
             name="specs"
             rows={2}
-            defaultValue="{}"
+            defaultValue={imported?.specs && Object.keys(imported.specs).length > 0 ? JSON.stringify(imported.specs, null, 2) : '{}'}
             placeholder='JSON specs, e.g. {"ram": "16GB", "storage": "512GB"}'
             className={`${inputCls} font-mono text-xs sm:col-span-2`}
           />
@@ -425,6 +432,13 @@ export function AdminDashboard({
                         defaultValue={p.brand}
                         placeholder="Brand"
                         className={inputCls}
+                      />
+                      <input
+                        name="image_url"
+                        type="url"
+                        defaultValue={p.image_url ?? ''}
+                        placeholder="Product image URL"
+                        className={`${inputCls} sm:col-span-2`}
                       />
                       <select
                         name="category_id"
