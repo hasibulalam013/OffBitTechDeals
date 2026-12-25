@@ -6,6 +6,7 @@ export interface ScrapedProduct {
   brand: string;
   description: string;
   image_url: string;
+  specs: Record<string, string>;
   current_price: number | null;
   stock_status: 'In Stock' | 'Out of Stock' | 'Pre-Order' | 'Upcoming';
   product_url: string;
@@ -25,11 +26,8 @@ function toSlug(text: string): string {
 function cleanTitle(raw: string): string {
   return raw
     .replace(/\s+/g, ' ')
-    // Strip trailing "| Star Tech", "- Ryans Computers", etc.
     .replace(/\s*[|\-–—]\s*(star\s*tech|ryans(\s*computers)?|tech\s*land(\s*bd)?|buy\s+online.*).*$/i, '')
-    // Strip "Price in Bangladesh (2025/2026)"
     .replace(/\s*price\s+in\s+bangladesh(\s*\d{4})?\b.*$/i, '')
-    // Strip trailing "BD" / punctuation leftovers
     .replace(/[\s|\-–—:]+$/, '')
     .trim();
 }
@@ -40,7 +38,16 @@ function cleanDescription(raw: string): string {
     .replace(/buy\s+.+?\s+at\s+(the\s+)?best\s+price\s+in\s+bangladesh.*$/i, '')
     .replace(/order\s+online\s+from\s+(star\s*tech|ryans|tech\s*land).*$/i, '')
     .trim()
-    .slice(0, 350);
+    .slice(0, 1200);
+}
+
+function toAbsoluteUrl(src: string | undefined, base: URL): string {
+  if (!src) return '';
+  try {
+    return new URL(src.trim(), base).toString();
+  } catch {
+    return '';
+  }
 }
 
 function detectStoreSlug(url: string): string | null {
@@ -107,8 +114,9 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
   let image_url = '';
   let current_price: number | null = null;
   let stock_status: ScrapedProduct['stock_status'] = 'In Stock';
+  const specs: Record<string, string> = {};
 
-  // 1. Try JSON-LD structured data first (cleanest source)
+  // 1. JSON-LD structured data
   $('script[type="application/ld+json"]').each((_, el) => {
     try {
       const json = JSON.parse($(el).contents().text());
@@ -126,7 +134,8 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
           brand = typeof item.brand === 'string' ? item.brand : item.brand.name ?? '';
         }
         if (!image_url && item.image) {
-          image_url = Array.isArray(item.image) ? String(item.image[0]) : String(item.image);
+          const rawImg = Array.isArray(item.image) ? String(item.image[0]) : String(item.image);
+          image_url = toAbsoluteUrl(rawImg, parsed);
         }
 
         const offer = Array.isArray(item.offers) ? item.offers[0] : item.offers;
@@ -140,12 +149,25 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
     }
   });
 
-  // 2. Fallback to Open Graph / meta / common retailer selectors
+  // 2. Fallback selectors for title, description, image, price
   if (!name) {
     name =
       $('h1').first().text().trim() ||
       $('meta[property="og:title"]').attr('content')?.trim() ||
       $('title').text().trim();
+  }
+
+  // Prefer fuller on-page description if available
+  const onPageDesc = $(
+    '#description .full-description, .full-description, #tab-description, .product-description'
+  )
+    .first()
+    .text()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (onPageDesc && onPageDesc.length > description.length) {
+    description = onPageDesc;
   }
   if (!description) {
     description =
@@ -153,15 +175,54 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
       $('meta[name="description"]').attr('content')?.trim() ||
       '';
   }
+
   if (!image_url) {
-    image_url = $('meta[property="og:image"]').attr('content')?.trim() || '';
+    const fallbackImg =
+      $('meta[property="og:image"]').attr('content') ||
+      $('.main-img img, .product-img-holder img, .product-image img, [itemprop="image"]')
+        .first()
+        .attr('src') ||
+      '';
+    image_url = toAbsoluteUrl(fallbackImg, parsed);
   }
+
   if (current_price == null) {
     const priceText =
-      $('.product-price, .price-new, .special-price, .new-price, [itemprop="price"]').first().text() ||
+      $('.product-price, .price-new, .special-price, .new-price, [itemprop="price"]')
+        .first()
+        .text() ||
       $('meta[property="product:price:amount"]').attr('content') ||
       '';
     current_price = parsePrice(priceText);
+  }
+
+  // 3. Extract full spec tables (Star Tech, TechLand BD, Ryans)
+  $(
+    'table.data-table tr, #specification table tr, .specification table tr, .specs table tr, #tab-specification table tr, .spec-table tr'
+  ).each((_, tr) => {
+    const cells = $(tr).find('td, th');
+    if (cells.length < 2) return;
+    const key = $(cells[0]).text().replace(/\s+/g, ' ').replace(/:$/, '').trim();
+    const val = $(cells[1]).text().replace(/\s+/g, ' ').trim();
+    if (!key || !val || key.length > 60 || val.length > 300) return;
+    if (!(key in specs)) {
+      specs[key] = val;
+    }
+  });
+
+  // 4. Also grab Key Features bullets if spec table was sparse
+  if (Object.keys(specs).length === 0) {
+    $('.short-description li, .key-features li').each((_, li) => {
+      const text = $(li).text().replace(/\s+/g, ' ').trim();
+      const idx = text.indexOf(':');
+      if (idx > 0 && idx < 45) {
+        const key = text.slice(0, idx).trim();
+        const val = text.slice(idx + 1).trim();
+        if (key && val && !(key in specs)) {
+          specs[key] = val;
+        }
+      }
+    });
   }
 
   const finalName = cleanTitle(name);
@@ -175,6 +236,7 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
     brand: brand.trim(),
     description: cleanDescription(description),
     image_url,
+    specs,
     current_price,
     stock_status,
     product_url: parsed.toString(),

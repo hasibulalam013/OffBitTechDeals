@@ -1,12 +1,12 @@
-export const instant = false;
-
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import PriceChart, { type PricePoint } from '@/components/PriceChart';
 import { createClient } from '@/lib/supabase/server';
 import { Product, StoreListing, formatBDT } from '@/lib/types';
 
+export const instant = false;
 
 function stockBadgeClass(status: StoreListing['stock_status']) {
   switch (status) {
@@ -51,6 +51,19 @@ export default async function ProductPage({
   if (!data) notFound();
 
   const product = data as Product;
+
+  // Fetch last 30 days of price history for this product
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const { data: historyData } = await supabase
+    .from('price_history')
+    .select('recorded_date, price')
+    .eq('product_id', product.id)
+    .gte('recorded_date', thirtyDaysAgo.toISOString().slice(0, 10))
+    .order('recorded_date', { ascending: true });
+
+  const pricePoints = (historyData as PricePoint[] | null) ?? [];
+
   const listings = [...(product.store_listings ?? [])].sort((a, b) => {
     const aPrice = a.current_price ?? Number.POSITIVE_INFINITY;
     const bPrice = b.current_price ?? Number.POSITIVE_INFINITY;
@@ -76,32 +89,72 @@ export default async function ProductPage({
           Back to all deals
         </Link>
 
+        {/* 1. Product Photo + Overview + Full Description */}
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-            <span className="font-semibold text-zinc-200">{product.brand}</span>
-            {product.categories?.name && (
-              <>
-                <span>•</span>
-                <span>{product.categories.name}</span>
-              </>
+          <div className="flex flex-col gap-6 sm:flex-row">
+            {product.image_url && (
+              <div className="flex h-56 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-white p-3 sm:h-60 sm:w-60">
+                <img
+                  src={product.image_url}
+                  alt={product.name}
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
             )}
-          </div>
-          <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
-            {product.name}
-          </h1>
-          {product.description && (
-            <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-              {product.description}
-            </p>
-          )}
-          <div className="mt-5">
-            <p className="text-xs text-zinc-400">Lowest In-Stock Price</p>
-            <p className="text-3xl font-bold text-emerald-400">
-              {formatBDT(bestPrice)}
-            </p>
+
+            <div className="flex-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                <span className="font-semibold text-zinc-200">{product.brand}</span>
+                {product.categories?.name && (
+                  <>
+                    <span>•</span>
+                    <span>{product.categories.name}</span>
+                  </>
+                )}
+              </div>
+              <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+                {product.name}
+              </h1>
+              {product.description && (
+                <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+                  {product.description}
+                </p>
+              )}
+              <div className="mt-5">
+                <p className="text-xs text-zinc-400">Lowest In-Stock Price</p>
+                <p className="text-3xl font-bold text-emerald-400">
+                  {formatBDT(bestPrice)}
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
+        {/* 2. Full Specifications */}
+        {specEntries.length > 0 && (
+          <section className="mt-8">
+            <h2 className="mb-4 text-lg font-semibold text-white">
+              Full Specifications
+            </h2>
+            <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
+              <dl className="divide-y divide-zinc-800">
+                {specEntries.map(([key, value]) => (
+                  <div
+                    key={key}
+                    className="grid grid-cols-1 gap-1 px-5 py-3 text-sm sm:grid-cols-3"
+                  >
+                    <dt className="font-medium capitalize text-zinc-400">
+                      {key.replaceAll('_', ' ')}
+                    </dt>
+                    <dd className="text-zinc-100 sm:col-span-2">{String(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+        )}
+
+        {/* 3. Store Price Comparison */}
         <section className="mt-8">
           <h2 className="mb-4 text-lg font-semibold text-white">
             Store Price Comparison
@@ -178,28 +231,13 @@ export default async function ProductPage({
           )}
         </section>
 
-        {specEntries.length > 0 && (
-          <section className="mt-8">
-            <h2 className="mb-4 text-lg font-semibold text-white">
-              Specifications
-            </h2>
-            <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
-              <dl className="divide-y divide-zinc-800">
-                {specEntries.map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="grid grid-cols-1 gap-1 px-5 py-3 text-sm sm:grid-cols-3"
-                  >
-                    <dt className="font-medium capitalize text-zinc-400">
-                      {key.replaceAll('_', ' ')}
-                    </dt>
-                    <dd className="text-zinc-100 sm:col-span-2">{String(value)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </section>
-        )}
+        {/* 4. 30-Day Price History Chart */}
+        <section className="mt-8">
+          <h2 className="mb-4 text-lg font-semibold text-white">
+            30-Day Price History
+          </h2>
+          <PriceChart points={pricePoints} />
+        </section>
       </main>
     </div>
   );
