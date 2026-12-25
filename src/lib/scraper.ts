@@ -33,10 +33,11 @@ function cleanTitle(raw: string): string {
 }
 
 function cleanDescription(raw: string): string {
-  return raw
-    .replace(/\s+/g, ' ')
-    .replace(/buy\s+.+?\s+at\s+(the\s+)?best\s+price\s+in\s+bangladesh.*$/i, '')
-    .replace(/order\s+online\s+from\s+(star\s*tech|ryans|tech\s*land).*$/i, '')
+  const plain = cheerio.load(raw).text();
+  return plain
+    .replace(/\s+/g, " ")
+    .replace(/buy\s+.+?\s+at\s+(the\s+)?best\s+price\s+in\s+bangladesh.*$/i, "")
+    .replace(/order\s+online\s+from\s+(star\s*tech|ryans|tech\s*land).*$/i, "")
     .trim()
     .slice(0, 1200);
 }
