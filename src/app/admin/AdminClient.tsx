@@ -276,8 +276,8 @@ export function AdminDashboard({
           <input
             name="image_url"
             type="url"
-            defaultValue={imported?.image_url ?? ''}
-            placeholder="Product image URL (auto-filled on import)"
+            defaultValue=""
+            placeholder="Product image URL (enter manually)"
             className={`${inputCls} sm:col-span-2`}
           />
           <select name="category_id" className={inputCls}>

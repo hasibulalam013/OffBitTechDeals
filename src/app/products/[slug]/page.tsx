@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ImageOff } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import PriceChart, { type PricePoint } from '@/components/PriceChart';
 import { createClient } from '@/lib/supabase/server';
@@ -70,17 +70,19 @@ export default async function ProductPage({
     return Number(aPrice) - Number(bPrice);
   });
 
-  const bestPrice =
-    listings.find((l) => l.stock_status === 'In Stock' && l.current_price != null)
-      ?.current_price ?? null;
+  const bestListing =
+    listings.find((l) => l.stock_status === 'In Stock' && l.current_price != null) ??
+    null;
+  const bestPrice = bestListing?.current_price ?? null;
 
   const specEntries = Object.entries(product.specs ?? {});
+  const miniHighlights = specEntries.slice(0, 4);
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <Navbar />
 
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8">
         <Link
           href="/"
           className="mb-6 inline-flex items-center gap-2 text-sm text-zinc-400 transition hover:text-white"
@@ -89,20 +91,29 @@ export default async function ProductPage({
           Back to all deals
         </Link>
 
-        {/* 1. Product Photo + Overview + Full Description */}
-        <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-          <div className="flex flex-col gap-6 sm:flex-row">
-            {product.image_url && (
-              <div className="flex h-56 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-white p-3 sm:h-60 sm:w-60">
+        {/* Top 3 Equal-Height Boxes */}
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Box 1: Product Picture */}
+          <div className="flex h-72 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 lg:col-span-3 lg:h-80">
+            {product.image_url ? (
+              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-white p-3">
                 <img
                   src={product.image_url}
                   alt={product.name}
                   className="max-h-full max-w-full object-contain"
                 />
               </div>
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950/60 text-zinc-500">
+                <ImageOff className="h-7 w-7" />
+                <span className="text-xs">No image added</span>
+              </div>
             )}
+          </div>
 
-            <div className="flex-1">
+          {/* Box 2: Product Name, Mini Details & Best Price */}
+          <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-4 lg:h-80">
+            <div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
                 <span className="font-semibold text-zinc-200">{product.brand}</span>
                 {product.categories?.name && (
@@ -112,36 +123,153 @@ export default async function ProductPage({
                   </>
                 )}
               </div>
-              <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+
+              <h1 className="mt-2 line-clamp-2 text-xl font-bold text-white sm:text-2xl">
                 {product.name}
               </h1>
-              {product.description && (
-                <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-                  {product.description}
-                </p>
+
+              {miniHighlights.length > 0 && (
+                <ul className="mt-3 space-y-1 text-xs text-zinc-300">
+                  {miniHighlights.map(([key, value]) => (
+                    <li key={key} className="truncate">
+                      <span className="text-zinc-500">• </span>
+                      <span className="text-zinc-400">
+                        {key.replaceAll('_', ' ')}:
+                      </span>{' '}
+                      {String(value)}
+                    </li>
+                  ))}
+                </ul>
               )}
-              <div className="mt-5">
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-end justify-between gap-2 border-t border-zinc-800 pt-4">
+              <div>
                 <p className="text-xs text-zinc-400">Lowest In-Stock Price</p>
                 <p className="text-3xl font-bold text-emerald-400">
                   {formatBDT(bestPrice)}
                 </p>
               </div>
+              {bestListing && (
+                <span
+                  className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${stockBadgeClass(
+                    bestListing.stock_status
+                  )}`}
+                >
+                  {bestListing.stock_status}
+                </span>
+              )}
             </div>
+          </div>
+
+          {/* Box 3: Scrollable Store Price Comparison */}
+          <div className="flex max-h-72 flex-col rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-5 lg:h-80 lg:max-h-80">
+            <div className="mb-3 flex shrink-0 items-center justify-between">
+              <h2 className="text-sm font-semibold text-white">
+                Store Price Comparison
+              </h2>
+              <span className="text-xs text-zinc-500">
+                {listings.length} {listings.length === 1 ? 'store' : 'stores'}
+              </span>
+            </div>
+
+            {listings.length === 0 ? (
+              <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-zinc-800 bg-zinc-950/40 p-4 text-center text-xs text-zinc-400">
+                No store listings added for this product yet.
+              </div>
+            ) : (
+              <div className="flex-1 divide-y divide-zinc-800/80 overflow-y-auto pr-1">
+                {listings.map((listing) => {
+                  const isBest =
+                    bestPrice != null &&
+                    listing.stock_status === 'In Stock' &&
+                    Number(listing.current_price) === Number(bestPrice);
+
+                  return (
+                    <div
+                      key={listing.id}
+                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-white">
+                            {listing.stores?.name ?? 'Store'}
+                          </span>
+                          {isBest && (
+                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-400">
+                              Best Price
+                            </span>
+                          )}
+                          {listing.stores?.is_sponsored && (
+                            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-400">
+                              Ad
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`mt-0.5 inline-block text-[11px] font-medium ${
+                            listing.stock_status === 'In Stock'
+                              ? 'text-emerald-400'
+                              : listing.stock_status === 'Pre-Order'
+                                ? 'text-amber-400'
+                                : listing.stock_status === 'Upcoming'
+                                  ? 'text-sky-400'
+                                  : 'text-zinc-500'
+                          }`}
+                        >
+                          {listing.stock_status}
+                        </span>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span className="text-sm font-semibold text-white">
+                          {formatBDT(listing.current_price)}
+                        </span>
+                        <a
+                          href={listing.product_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-emerald-500 hover:text-emerald-400"
+                        >
+                          Visit
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
-        {/* 2. Full Specifications */}
-        {specEntries.length > 0 && (
-          <section className="mt-8">
-            <h2 className="mb-4 text-lg font-semibold text-white">
-              Full Specifications
+        {/* Box 4: 30-Day Price History Graph */}
+        <section className="mt-6">
+          <h2 className="mb-3 text-lg font-semibold text-white">
+            30-Day Price History
+          </h2>
+          <PriceChart points={pricePoints} />
+        </section>
+
+        {/* Box 5: Full Description & Specifications */}
+        {(product.description || specEntries.length > 0) && (
+          <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
+            <h2 className="text-lg font-semibold text-white">
+              Full Description & Specifications
             </h2>
-            <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
-              <dl className="divide-y divide-zinc-800">
+
+            {product.description && (
+              <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+                {product.description}
+              </p>
+            )}
+
+            {specEntries.length > 0 && (
+              <dl className="mt-5 divide-y divide-zinc-800 border-t border-zinc-800">
                 {specEntries.map(([key, value]) => (
                   <div
                     key={key}
-                    className="grid grid-cols-1 gap-1 px-5 py-3 text-sm sm:grid-cols-3"
+                    className="grid grid-cols-1 gap-1 py-3 text-sm sm:grid-cols-3"
                   >
                     <dt className="font-medium capitalize text-zinc-400">
                       {key.replaceAll('_', ' ')}
@@ -150,94 +278,9 @@ export default async function ProductPage({
                   </div>
                 ))}
               </dl>
-            </div>
+            )}
           </section>
         )}
-
-        {/* 3. Store Price Comparison */}
-        <section className="mt-8">
-          <h2 className="mb-4 text-lg font-semibold text-white">
-            Store Price Comparison
-          </h2>
-
-          {listings.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/40 p-6 text-sm text-zinc-400">
-              No store listings added for this product yet.
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/40">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-zinc-800 bg-zinc-900 text-xs uppercase text-zinc-400">
-                  <tr>
-                    <th className="px-5 py-3">Retailer</th>
-                    <th className="px-5 py-3">Price</th>
-                    <th className="px-5 py-3">Availability</th>
-                    <th className="px-5 py-3 text-right">Official Link</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800">
-                  {listings.map((listing) => {
-                    const isBest =
-                      bestPrice != null &&
-                      listing.stock_status === 'In Stock' &&
-                      Number(listing.current_price) === Number(bestPrice);
-
-                    return (
-                      <tr key={listing.id} className="hover:bg-zinc-900/60">
-                        <td className="px-5 py-4 font-medium text-white">
-                          <div className="flex items-center gap-2">
-                            <span>{listing.stores?.name ?? 'Store'}</span>
-                            {listing.stores?.is_sponsored && (
-                              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-400">
-                                Sponsored
-                              </span>
-                            )}
-                            {isBest && (
-                              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-400">
-                                Best Price
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 font-semibold text-white">
-                          {formatBDT(listing.current_price)}
-                        </td>
-                        <td className="px-5 py-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${stockBadgeClass(
-                              listing.stock_status
-                            )}`}
-                          >
-                            {listing.stock_status}
-                          </span>
-                        </td>
-                        <td className="px-5 py-4 text-right">
-                          <a
-                            href={listing.product_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500 hover:text-emerald-400"
-                          >
-                            Visit Store
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        {/* 4. 30-Day Price History Chart */}
-        <section className="mt-8">
-          <h2 className="mb-4 text-lg font-semibold text-white">
-            30-Day Price History
-          </h2>
-          <PriceChart points={pricePoints} />
-        </section>
       </main>
     </div>
   );
