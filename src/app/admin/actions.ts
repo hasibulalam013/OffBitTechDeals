@@ -221,3 +221,49 @@ export async function importProductFromUrl(
     return { error: err instanceof Error ? err.message : 'Failed to fetch product details.' };
   }
 }
+
+export async function updateProduct(formData: FormData) {
+  await requireAdmin();
+
+  const id = String(formData.get('id') ?? '').trim();
+  const name = String(formData.get('name') ?? '').trim();
+  const slug = String(formData.get('slug') ?? '')
+    .trim()
+    .toLowerCase()
+    .replaceAll(/\s+/g, '-');
+  const brand = String(formData.get('brand') ?? '').trim();
+  const categoryId = String(formData.get('category_id') ?? '').trim() || null;
+  const description = String(formData.get('description') ?? '').trim() || null;
+  const rawSpecs = String(formData.get('specs') ?? '{}').trim();
+
+  if (!id || !name || !slug || !brand) {
+    return { error: 'ID, name, slug, and brand are required.' };
+  }
+
+  let specs: Record<string, unknown> = {};
+  try {
+    specs = rawSpecs ? JSON.parse(rawSpecs) : {};
+  } catch {
+    return { error: 'Specs must be valid JSON (e.g. {"ram": "16GB"}). ' };
+  }
+
+  const { error } = await supabaseAdmin
+    .from('products')
+    .update({
+      name,
+      slug,
+      brand,
+      category_id: categoryId,
+      description,
+      specs,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id);
+
+  if (error) return { error: error.message };
+
+  revalidatePath('/');
+  revalidatePath(`/products/${slug}`);
+  revalidatePath('/admin');
+  return { success: `Product "${name}" updated.` };
+}
