@@ -189,6 +189,21 @@ export async function addStoreListing(formData: FormData) {
 
   if (error) return { error: error.message };
 
+  if (currentPrice != null && Number.isFinite(Number(currentPrice)) && Number(currentPrice) > 0) {
+    const today = new Date().toISOString().slice(0, 10);
+    await supabaseAdmin
+      .from('price_history')
+      .upsert(
+        {
+          product_id: productId,
+          store_id: storeId,
+          price: Number(currentPrice),
+          recorded_date: today,
+        },
+        { onConflict: 'product_id,store_id,recorded_date' }
+      );
+  }
+
   revalidatePath('/');
   revalidatePath('/admin');
   return { success: 'Store listing saved.' };
