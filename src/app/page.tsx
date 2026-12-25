@@ -3,8 +3,8 @@ import { ArrowRight, ExternalLink, Search } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { createClient } from '@/lib/supabase/server';
 import { AnnouncementCover, Category, Product, formatBDT } from '@/lib/types';
-export const instant = false;
 
+export const instant = false;
 
 export default async function HomePage({
   searchParams,
@@ -43,11 +43,29 @@ export default async function HomePage({
 
   const banner = (setting?.value as AnnouncementCover | undefined) ?? null;
   const categoryList = (categories as Category[] | null) ?? [];
+  const topCategories = categoryList.filter((cat) => !cat.parent_id);
   const allProducts = (products as Product[] | null) ?? [];
+
+  // Match the selected category AND any of its subcategories
+  const activeCatObj = activeCategory
+    ? categoryList.find((c) => c.slug === activeCategory)
+    : undefined;
+  const allowedCategoryIds = activeCatObj
+    ? new Set([
+        activeCatObj.id,
+        ...categoryList
+          .filter((c) => c.parent_id === activeCatObj.id)
+          .map((c) => c.id),
+      ])
+    : null;
 
   const filteredProducts = allProducts.filter((product) => {
     const matchesCategory =
-      !activeCategory || product.categories?.slug === activeCategory;
+      !activeCategory ||
+      product.categories?.slug === activeCategory ||
+      (allowedCategoryIds != null &&
+        product.category_id != null &&
+        allowedCategoryIds.has(product.category_id));
     const matchesSearch =
       !searchQuery ||
       product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -102,7 +120,7 @@ export default async function HomePage({
             />
           </form>
 
-          {categoryList.length > 0 && (
+          {topCategories.length > 0 && (
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/"
@@ -114,7 +132,7 @@ export default async function HomePage({
               >
                 All Categories
               </Link>
-              {categoryList.map((cat) => (
+              {topCategories.map((cat) => (
                 <Link
                   key={cat.id}
                   href={`/?category=${cat.slug}`}
@@ -135,7 +153,7 @@ export default async function HomePage({
           <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-12 text-center">
             <p className="text-lg font-medium text-white">No products found yet</p>
             <p className="mt-2 text-sm text-zinc-400">
-              Add your first products and store listings in Supabase (or via the Phase 4 Admin Panel) to see live comparisons here.
+              Add your first products and store listings in Supabase (or via the Admin Panel) to see live comparisons here.
             </p>
           </div>
         ) : (
