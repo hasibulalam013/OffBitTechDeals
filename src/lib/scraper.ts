@@ -22,6 +22,27 @@ function toSlug(text: string): string {
     .slice(0, 80);
 }
 
+function cleanTitle(raw: string): string {
+  return raw
+    .replace(/\s+/g, ' ')
+    // Strip trailing "| Star Tech", "- Ryans Computers", etc.
+    .replace(/\s*[|\-–—]\s*(star\s*tech|ryans(\s*computers)?|tech\s*land(\s*bd)?|buy\s+online.*).*$/i, '')
+    // Strip "Price in Bangladesh (2025/2026)"
+    .replace(/\s*price\s+in\s+bangladesh(\s*\d{4})?\b.*$/i, '')
+    // Strip trailing "BD" / punctuation leftovers
+    .replace(/[\s|\-–—:]+$/, '')
+    .trim();
+}
+
+function cleanDescription(raw: string): string {
+  return raw
+    .replace(/\s+/g, ' ')
+    .replace(/buy\s+.+?\s+at\s+(the\s+)?best\s+price\s+in\s+bangladesh.*$/i, '')
+    .replace(/order\s+online\s+from\s+(star\s*tech|ryans|tech\s*land).*$/i, '')
+    .trim()
+    .slice(0, 350);
+}
+
 function detectStoreSlug(url: string): string | null {
   try {
     const host = new URL(url).hostname.toLowerCase();
@@ -122,8 +143,8 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
   // 2. Fallback to Open Graph / meta / common retailer selectors
   if (!name) {
     name =
-      $('meta[property="og:title"]').attr('content')?.trim() ||
       $('h1').first().text().trim() ||
+      $('meta[property="og:title"]').attr('content')?.trim() ||
       $('title').text().trim();
   }
   if (!description) {
@@ -135,30 +156,6 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
   if (!image_url) {
     image_url = $('meta[property="og:image"]').attr('content')?.trim() || '';
   }
-  // Star Tech specific: grab the Cash Discount Price and ignore crossed-out old prices / EMI
-  if (current_price == null && parsed.hostname.includes("startech.com.bd")) {
-    const candidates = [
-      ".p-wrap .price",
-      "td.product-price",
-      ".product-info-data.product-price",
-      ".product-price-options .p-opt.active .price",
-      ".product-price-options .p-opt:first-child .price",
-      "label.p-wrap",
-    ];
-    for (const sel of candidates) {
-      const el = $(sel).first().clone();
-      if (!el.length) continue;
-      el.find("del, s, .price-old, .old-price").remove();
-      const text = el.find("ins").first().text().trim() || el.text().trim();
-      if (/month|emi/i.test(text)) continue;
-      const parsedVal = parsePrice(text);
-      if (parsedVal != null) {
-        current_price = parsedVal;
-        break;
-      }
-    }
-  }
-
   if (current_price == null) {
     const priceText =
       $('.product-price, .price-new, .special-price, .new-price, [itemprop="price"]').first().text() ||
@@ -166,15 +163,17 @@ export async function scrapeProductUrl(url: string): Promise<ScrapedProduct> {
       '';
     current_price = parsePrice(priceText);
   }
-  if (!brand && name) {
-    brand = name.split(/\s+/)[0] || '';
+
+  const finalName = cleanTitle(name);
+  if (!brand && finalName) {
+    brand = finalName.split(/\s+/)[0] || '';
   }
 
   return {
-    name: name.replace(/\s+/g, ' ').trim(),
-    slug: toSlug(name),
+    name: finalName,
+    slug: toSlug(finalName),
     brand: brand.trim(),
-    description: description.replace(/\s+/g, ' ').trim().slice(0, 300),
+    description: cleanDescription(description),
     image_url,
     current_price,
     stock_status,

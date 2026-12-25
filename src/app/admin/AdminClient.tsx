@@ -12,9 +12,10 @@ import {
   loginAdmin,
   logoutAdmin,
   updateAnnouncementCover,
+  updateProduct,
 } from './actions';
-import { AnnouncementCover, Category, Product, Store } from '@/lib/types';
 import type { ScrapedProduct } from '@/lib/scraper';
+import { AnnouncementCover, Category, Product, Store } from '@/lib/types';
 
 export interface AdminListingRow {
   id: string;
@@ -79,6 +80,7 @@ export function AdminDashboard({
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [imported, setImported] = useState<ScrapedProduct | null>(null);
   const [importing, setImporting] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
 
   const matchedStoreId =
     stores.find((s) => s.slug === imported?.detected_store_slug)?.id ?? '';
@@ -89,8 +91,12 @@ export function AdminDashboard({
   ) {
     setMessage(null);
     const res = await fn(fd);
-    if (res.error) setMessage({ type: 'err', text: res.error });
-    else if (res.success) setMessage({ type: 'ok', text: res.success });
+    if (res.error) {
+      setMessage({ type: 'err', text: res.error });
+      return false;
+    }
+    if (res.success) setMessage({ type: 'ok', text: res.success });
+    return true;
   }
 
   const inputCls =
@@ -183,24 +189,6 @@ export function AdminDashboard({
         </form>
       </section>
 
-      {/* Add Category */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
-        <h2 className="mb-4 text-lg font-semibold text-white">Add Category</h2>
-        <form
-          action={(fd) => runAction(addCategory, fd)}
-          className="grid gap-3 sm:grid-cols-3"
-        >
-          <input name="name" required placeholder="Name (e.g. Monitors)" className={inputCls} />
-          <input name="slug" required placeholder="Slug (e.g. monitors)" className={inputCls} />
-          <input name="sort_order" type="number" defaultValue={0} placeholder="Sort order" className={inputCls} />
-          <div className="sm:col-span-3">
-            <button type="submit" className={btnCls}>
-              Add Category
-            </button>
-          </div>
-        </form>
-      </section>
-
       {/* Quick Import from URL */}
       <section className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-6">
         <h2 className="text-lg font-semibold text-white">Quick Import from URL</h2>
@@ -238,6 +226,24 @@ export function AdminDashboard({
         </form>
       </section>
 
+      {/* Add Category */}
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
+        <h2 className="mb-4 text-lg font-semibold text-white">Add Category</h2>
+        <form
+          action={(fd) => runAction(addCategory, fd)}
+          className="grid gap-3 sm:grid-cols-3"
+        >
+          <input name="name" required placeholder="Name (e.g. Monitors)" className={inputCls} />
+          <input name="slug" required placeholder="Slug (e.g. monitors)" className={inputCls} />
+          <input name="sort_order" type="number" defaultValue={0} placeholder="Sort order" className={inputCls} />
+          <div className="sm:col-span-3">
+            <button type="submit" className={btnCls}>
+              Add Category
+            </button>
+          </div>
+        </form>
+      </section>
+
       {/* Add Product */}
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
         <h2 className="mb-4 text-lg font-semibold text-white">Add Product</h2>
@@ -271,7 +277,7 @@ export function AdminDashboard({
             <option value="">No category</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {c.parent_id ? `↳ ${c.name}` : c.name}
               </option>
             ))}
           </select>
@@ -285,8 +291,8 @@ export function AdminDashboard({
           <textarea
             name="specs"
             rows={2}
-            defaultValue='{"refresh_rate": "180Hz", "panel": "IPS"}'
-            placeholder='JSON specs, e.g. {"vram": "8GB"}'
+            defaultValue="{}"
+            placeholder='JSON specs, e.g. {"ram": "16GB", "storage": "512GB"}'
             className={`${inputCls} font-mono text-xs sm:col-span-2`}
           />
           <div className="sm:col-span-2">
@@ -356,7 +362,111 @@ export function AdminDashboard({
 
       {/* Manage & Delete */}
       <section className="space-y-6 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
-        <h2 className="text-lg font-semibold text-white">Manage & Delete</h2>
+        <h2 className="text-lg font-semibold text-white">Manage, Edit & Delete</h2>
+
+        {/* Products */}
+        <div>
+          <h3 className="mb-2 text-sm font-medium text-zinc-400">Products</h3>
+          <div className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-950/60">
+            {products.map((p) => {
+              const isEditing = editingProductId === p.id;
+              return (
+                <div key={p.id} className="px-4 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-zinc-200">
+                      {p.brand} — {p.name}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingProductId(isEditing ? null : p.id)}
+                        className="rounded-md border border-emerald-500/40 px-2.5 py-1 text-xs font-medium text-emerald-400 hover:bg-emerald-500/10"
+                      >
+                        {isEditing ? 'Cancel' : 'Edit'}
+                      </button>
+                      <form action={(fd) => runAction(deleteProduct, fd)}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <button
+                          type="submit"
+                          className="rounded-md border border-rose-500/40 px-2.5 py-1 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
+                        >
+                          Delete
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+
+                  {isEditing && (
+                    <form
+                      action={async (fd) => {
+                        const ok = await runAction(updateProduct, fd);
+                        if (ok) setEditingProductId(null);
+                      }}
+                      className="mt-3 grid gap-2.5 border-t border-zinc-800 pt-3 sm:grid-cols-2"
+                    >
+                      <input type="hidden" name="id" value={p.id} />
+                      <input
+                        name="name"
+                        required
+                        defaultValue={p.name}
+                        placeholder="Product name"
+                        className={inputCls}
+                      />
+                      <input
+                        name="slug"
+                        required
+                        defaultValue={p.slug}
+                        placeholder="Slug"
+                        className={inputCls}
+                      />
+                      <input
+                        name="brand"
+                        required
+                        defaultValue={p.brand}
+                        placeholder="Brand"
+                        className={inputCls}
+                      />
+                      <select
+                        name="category_id"
+                        defaultValue={p.category_id ?? ''}
+                        className={inputCls}
+                      >
+                        <option value="">No category</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.parent_id ? `↳ ${c.name}` : c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <textarea
+                        name="description"
+                        rows={2}
+                        defaultValue={p.description ?? ''}
+                        placeholder="Description"
+                        className={`${inputCls} sm:col-span-2`}
+                      />
+                      <textarea
+                        name="specs"
+                        rows={2}
+                        defaultValue={JSON.stringify(p.specs ?? {}, null, 2)}
+                        placeholder='JSON specs'
+                        className={`${inputCls} font-mono text-xs sm:col-span-2`}
+                      />
+                      <div className="sm:col-span-2">
+                        <button type="submit" className={btnCls}>
+                          Save Changes
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
+            {products.length === 0 && (
+              <p className="px-4 py-3 text-xs text-zinc-500">No products yet.</p>
+            )}
+          </div>
+        </div>
 
         {/* Categories */}
         <div>
@@ -365,7 +475,8 @@ export function AdminDashboard({
             {categories.map((c) => (
               <div key={c.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
                 <span className="text-zinc-200">
-                  {c.name} <span className="text-xs text-zinc-500">({c.slug})</span>
+                  {c.parent_id ? `↳ ${c.name}` : c.name}{' '}
+                  <span className="text-xs text-zinc-500">({c.slug})</span>
                 </span>
                 <form action={(fd) => runAction(deleteCategory, fd)}>
                   <input type="hidden" name="id" value={c.id} />
@@ -384,32 +495,6 @@ export function AdminDashboard({
           </div>
         </div>
 
-        {/* Products */}
-        <div>
-          <h3 className="mb-2 text-sm font-medium text-zinc-400">Products</h3>
-          <div className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-950/60">
-            {products.map((p) => (
-              <div key={p.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                <span className="text-zinc-200">
-                  {p.brand} — {p.name}
-                </span>
-                <form action={(fd) => runAction(deleteProduct, fd)}>
-                  <input type="hidden" name="id" value={p.id} />
-                  <button
-                    type="submit"
-                    className="rounded-md border border-rose-500/40 px-2.5 py-1 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
-                  >
-                    Delete
-                  </button>
-                </form>
-              </div>
-            ))}
-            {products.length === 0 && (
-              <p className="px-4 py-3 text-xs text-zinc-500">No products yet.</p>
-            )}
-          </div>
-        </div>
-
         {/* Store Listings */}
         <div>
           <h3 className="mb-2 text-sm font-medium text-zinc-400">Store Listings</h3>
@@ -419,7 +504,11 @@ export function AdminDashboard({
                 <span className="text-zinc-200">
                   {l.products?.brand} {l.products?.name ?? 'Unknown'}{' '}
                   <span className="text-xs text-zinc-500">
-                    @ {l.stores?.name ?? 'Store'} · {l.current_price != null ? `৳${Number(l.current_price).toLocaleString('en-BD')}` : 'TBA'} ({l.stock_status})
+                    @ {l.stores?.name ?? 'Store'} ·{' '}
+                    {l.current_price != null
+                      ? `৳${Number(l.current_price).toLocaleString('en-BD')}`
+                      : 'TBA'}{' '}
+                    ({l.stock_status})
                   </span>
                 </span>
                 <form action={(fd) => runAction(deleteStoreListing, fd)}>
