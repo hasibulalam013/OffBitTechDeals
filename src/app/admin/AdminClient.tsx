@@ -139,7 +139,7 @@ export function AdminDashboard({
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
         <h2 className="mb-4 text-lg font-semibold text-white">Announcement Cover</h2>
         <form
-          action={(fd) => runAction(updateAnnouncementCover, fd)}
+          action={async (fd) => { await runAction(updateAnnouncementCover, fd); }}
           className="grid gap-3 sm:grid-cols-2"
         >
           <label className="flex items-center gap-2 text-sm text-zinc-300 sm:col-span-2">
@@ -230,7 +230,7 @@ export function AdminDashboard({
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
         <h2 className="mb-4 text-lg font-semibold text-white">Add Category</h2>
         <form
-          action={(fd) => runAction(addCategory, fd)}
+          action={async (fd) => { await runAction(addCategory, fd); }}
           className="grid gap-3 sm:grid-cols-3"
         >
           <input name="name" required placeholder="Name (e.g. Monitors)" className={inputCls} />
@@ -249,7 +249,7 @@ export function AdminDashboard({
         <h2 className="mb-4 text-lg font-semibold text-white">Add Product</h2>
         <form
           key={imported?.product_url ?? 'product-form'}
-          action={(fd) => runAction(addProduct, fd)}
+          action={async (fd) => { await runAction(addProduct, fd); }}
           className="grid gap-3 sm:grid-cols-2"
         >
           <input
@@ -315,7 +315,7 @@ export function AdminDashboard({
         <h2 className="mb-4 text-lg font-semibold text-white">Add / Update Store Listing</h2>
         <form
           key={imported?.product_url ?? 'listing-form'}
-          action={(fd) => runAction(addStoreListing, fd)}
+          action={async (fd) => { await runAction(addStoreListing, fd); }}
           className="grid gap-3 sm:grid-cols-2"
         >
           <select name="product_id" required className={inputCls}>
@@ -391,7 +391,7 @@ export function AdminDashboard({
                       >
                         {isEditing ? 'Cancel' : 'Edit'}
                       </button>
-                      <form action={(fd) => runAction(deleteProduct, fd)}>
+                      <form action={async (fd) => { await runAction(deleteProduct, fd); }}>
                         <input type="hidden" name="id" value={p.id} />
                         <button
                           type="submit"
@@ -492,7 +492,7 @@ export function AdminDashboard({
                   {c.parent_id ? `↳ ${c.name}` : c.name}{' '}
                   <span className="text-xs text-zinc-500">({c.slug})</span>
                 </span>
-                <form action={(fd) => runAction(deleteCategory, fd)}>
+                <form action={async (fd) => { await runAction(deleteCategory, fd); }}>
                   <input type="hidden" name="id" value={c.id} />
                   <button
                     type="submit"
@@ -525,7 +525,7 @@ export function AdminDashboard({
                     ({l.stock_status})
                   </span>
                 </span>
-                <form action={(fd) => runAction(deleteStoreListing, fd)}>
+                <form action={async (fd) => { await runAction(deleteStoreListing, fd); }}>
                   <input type="hidden" name="id" value={l.id} />
                   <button
                     type="submit"
